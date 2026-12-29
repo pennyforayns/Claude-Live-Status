@@ -5,7 +5,7 @@ import type { EngineInterface } from 'claude-code'
 import type { CardId } from '../types'
 import { svg } from './draw'
 
-export const CARDS: CardId[] = ['limits', 'ask', 'agents', 'ideas', 'photo', 'way']
+export const CARDS: CardId[] = ['limits', 'ask', 'agents', 'ideas', 'way']
 const KEY = 'order'
 
 const order = atom({ plugin: 'live-status', key: 'order' } as const, CARDS)
@@ -67,26 +67,22 @@ export const SHIFT_W = 20
 const SHIFT_H = 18
 type Arrow = { by: 1 | -1; height: number; source: string }
 
-/** One arrow, `above` below the drawing's top. On the picture it stands on a dark ground, to be read on any picture. */
-const arrowSvg = (by: 1 | -1, above: number, isOnPicture: boolean, isAlone: boolean): string => {
+/** One arrow, `above` below the drawing's top. */
+const arrowSvg = (by: 1 | -1, above: number): string => {
   const cy = above + (by < 0 ? 12 : 6)
-  const line = `<path class="${isOnPicture ? 'w' : 'm'}-l" d="M9.750 ${cy - by * 2}l3.500 ${by * 4} 3.500 ${-by * 4}" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/>`
-  // Side by side the two grounds make one, each cut off where the other begins.
-  const from = isAlone ? cy - 8 : by < 0 ? above + 3 : above - 8
-  const ground = isOnPicture ? `<rect x="5" y="${from}" width="13" height="${isAlone ? 16 : 23}" rx="5" fill="#141312" fill-opacity=".62"/>` : ''
-  return svg(SHIFT_W, above + SHIFT_H, { m: ['#8b8983', '#8a8882'], w: ['#fff', '#fff'] }, ground + line)
+  const line = `<path class="m-l" d="M9.750 ${cy - by * 2}l3.500 ${by * 4} 3.500 ${-by * 4}" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/>`
+  return svg(SHIFT_W, above + SHIFT_H, { m: ['#8b8983', '#8a8882'] }, line)
 }
 
 /** The arrows of a card at place `i` of `count`: the first cannot go up, the last cannot go down. They stand level with its title. */
 export const shiftArrows = (id: CardId, height: number, i: number, count: number): Arrow[] => {
-  const top = id === 'ask' ? height / 2 - SHIFT_H : id === 'photo' ? 5 : 0
-  const isOnPicture = id === 'photo'
+  const top = id === 'ask' ? height / 2 - SHIFT_H : 0
   const isAlone = i === 0 || i === count - 1
   const arrows: Arrow[] = []
   // One alone stands in the middle of where the two would be.
   const upper = isAlone ? top + 6 : top
-  if (i > 0) arrows.push({ by: -1, height: upper + SHIFT_H, source: arrowSvg(-1, upper, isOnPicture, isAlone) })
+  if (i > 0) arrows.push({ by: -1, height: upper + SHIFT_H, source: arrowSvg(-1, upper) })
   const above = i > 0 ? 0 : top + 12
-  if (i < count - 1) arrows.push({ by: 1, height: above + SHIFT_H, source: arrowSvg(1, above, isOnPicture, isAlone) })
+  if (i < count - 1) arrows.push({ by: 1, height: above + SHIFT_H, source: arrowSvg(1, above) })
   return arrows
 }
