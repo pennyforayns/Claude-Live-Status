@@ -2,6 +2,12 @@
 
 [Deutsch](#deutsch)
 
+## 1.12.0 (2026-12-29)
+
+This copy only, not the original.
+
+- **Removed:** the picture card, with the scripts that looked for pictures in the project folder (`hooks/photo.ts`, `photo.ps1`, `photo.sh`). Nothing runs in the background any more. An order of the cards that was kept before still holds for the others.
+
 ## 1.11.1 (2026-12-28)
 
 - **Better (Windows):** a large folder is looked through less often for pictures, as on a Mac, and so takes far less of the processor.
@@ -45,6 +51,12 @@ The plugin now has full Mac support.
 ---
 
 ## Deutsch
+
+### 1.12.0 (29.12.2026)
+
+Nur in dieser Kopie, nicht im Original.
+
+- **Entfernt:** die Bildkarte samt den Skripten, die im Projektordner nach Bildern gesucht haben (`hooks/photo.ts`, `photo.ps1`, `photo.sh`). Im Hintergrund läuft nichts mehr. Eine früher gespeicherte Reihenfolge gilt für die anderen Karten weiter.
 
 ### 1.11.1 (28.12.2026)
 

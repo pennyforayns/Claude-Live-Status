@@ -14,8 +14,7 @@ import { register as clawd } from './clawd/register'
 import { chooseLanguage, loadLanguage, percentText, tr } from './lang'
 import { apart } from './parts'
 import { BELL_W, QUICK, bellSvg, chime, chimesOn, loadChimes, toggleChimes } from './chime'
-import { GAP, roomOf, shareOut } from './layout'
-import { ARROW_W, EMPTY_H, arrowSvg, emptySvg, heightOf, leaf, openPhoto, photoNow, photoSvg, watchPhotos } from './photo'
+import { GAP, fullest, roomOf } from './layout'
 import { SHIFT_W, arranged, loadOrder, resetOrder, shift, shiftArrows } from './order'
 import type { Telling } from './roadmap'
 import { ASK_H, acceptText, askSvg, isWayWide, readRoadmap, roadmapNow, roadmapView, waitingIn, wayAlt, wayCard, widenWay } from './roadmap'
@@ -278,7 +277,6 @@ export const register: Register = (on, options) => {
     // Version 0.4 kept what each session did under these keys.
     for (const key of await $.store.keys()) if (key.startsWith('session:')) await $.store.delete(key)
     void openOnce($)
-    void watchPhotos($)
     void readRoadmap($)
     void settleAgents($).catch(() => undefined)
     await loadChimes($)
@@ -346,7 +344,6 @@ export const register: Register = (on, options) => {
   on('turn.start', ($, e, next) => apart($, 'Panel', e, next, async pass => {
     if (e.agentId === undefined) {
       void openOnce($)
-      void watchPhotos($)
       void readRoadmap($)
       void settleAgents($).catch(() => undefined)
       const at = await $.clock.now()
@@ -656,7 +653,6 @@ export const register: Register = (on, options) => {
       const columns = e.props.bodyColumns || 40
       const W = Math.max(240, platform === 'macos' ? Math.min(1600, columns * 9 - 2) : isWindows ? Math.min(1600, Math.floor(columns * COLUMN) + INTO_LEFT + INTO_RIGHT) : Math.min(720, columns * 8 - 8))
       const words = W - FIGURE_W
-      const picture = await photoNow($)
       const isLoud = await chimesOn($)
 
       // The line through the task: what is behind, who is at work, what is to come.
@@ -701,30 +697,25 @@ export const register: Register = (on, options) => {
       const TAKE_W = 160
       const offered = ideas.map(x => ({ ...x, ...ideaSvg(W, x) }))
 
-      // The height each card takes, and what is left for the picture and the road map.
+      // The height each card takes, and what is left for the road map.
       const room = roomOf(e.props.scroll?.bodyRows)
       const isAll = await isWayWide($)
       const tellings: Telling[] = isAll ? ['all'] : ['list', 'flow', 'none', 'bare']
       const ways = way ? tellings.map(telling => wayCard(W, way, telling)) : []
-      const full = picture ? heightOf(picture, W) : 0
-      // On a Mac and on Windows the picture's card always stands, with a word where there is none.
-      const isEmpty = !picture && (platform === 'macos' || isWindows)
       const rows = (isFolded ? 1 : 0) + behind.length
       const isNoted = crew.some(d => d.id === chosen) || behind.some(x => x.agentId !== undefined && x.agentId === chosen)
       const noted = isNoted ? noteOf(chosen, { up: true, down: true }) : null
       const agentsHeight = HEAD_H + tallyHeight(work.bar, countBelow) + rows * ITEM_H + crew.length * ROW_H + FOOT_H + (noted ? noted.height + (noted.isMain ? 0 : PILL_H) : 0)
       const ideasHeight = offered.length ? HEAD_H + offered.reduce((n, x) => n + x.height, 0) + PILL_H + FOOT_H : 0
-      const heights = [limitsHeight(limits, forecast), asks ? ASK_H : 0, agentsHeight, ideasHeight, isEmpty ? EMPTY_H : 0].filter(h => h > 0)
-      const others = heights.reduce((n, h) => n + h, 0) + GAP * (heights.length - 1 + (picture ? 1 : 0) + (way ? 1 : 0))
-      const least = Math.round(full * 0.6) + (ways.at(-1)?.height ?? 0)
+      const heights = [limitsHeight(limits, forecast), asks ? ASK_H : 0, agentsHeight, ideasHeight].filter(h => h > 0)
+      const others = heights.reduce((n, h) => n + h, 0) + GAP * (heights.length - 1 + (way ? 1 : 0))
+      const least = ways.at(-1)?.height ?? 0
       // Of a long plan the next steps show, as many as there is room for, two in any case; the rest is one line.
       const fitting = Math.max(2, Math.min(10, Math.floor((room - others - least) / ITEM_H)))
       const next = work.next.slice(0, work.next.length > fitting ? fitting - 1 : fitting)
       const more = work.next.length - next.length
       const free = room - others - (next.length + (more > 0 ? 1 : 0)) * ITEM_H
-      // With every step of the road map asked for it scrolls anyway: then the picture stays whole.
-      const share = isAll ? { picture: full, way: 0 } : shareOut(free, full, ways.map(c => c.height))
-      const card = ways[share.way]
+      const card = ways[fullest(free, ways.map(c => c.height))]
       const last = rows + crew.length + next.length + (more > 0 ? 1 : 0) - 1
       const linkAt = (i: number): Link => ({ up: i > 0, down: i < last })
 
@@ -835,30 +826,6 @@ export const register: Register = (on, options) => {
             </Box>
           ),
         } : null,
-        photo: !picture ? (isEmpty ? { height: EMPTY_H, draw: () => <Svg source={emptySvg(W)} alt={tr('Project picture: none found yet', 'Projektbild: noch keines gefunden')} width={W} height={EMPTY_H} /> } : null) : {
-          height: share.picture,
-          draw: () => (
-            <Box flexDirection="column">
-              <Button key="photo-open" label={tr('Open the picture in full size', 'Bild groß öffnen')} plain onPress={() => openPhoto($, picture.path)}>
-                <Svg source={photoSvg(picture, W, share.picture)} alt={`${tr('Project picture', 'Projektbild')}: ${fileName(picture.path)}${picture.count > 1 ? `. ${tr(`Picture ${picture.index + 1} of ${picture.count}`, `Bild ${picture.index + 1} von ${picture.count}`)}` : ''}`} width={W} height={share.picture} />
-              </Button>
-              {picture.index > 0 && (
-                <Box position="absolute" left={0} top={0}>
-                  <Button key="photo-newer" label={tr('Newer picture', 'Neueres Bild')} plain onPress={() => leaf($, -1)}>
-                    <Svg source={arrowSvg(-1, share.picture)} alt={tr('Newer picture', 'Neueres Bild')} width={ARROW_W} height={share.picture} />
-                  </Button>
-                </Box>
-              )}
-              {picture.index < picture.count - 1 && (
-                <Box position="absolute" right={0} top={0}>
-                  <Button key="photo-older" label={tr('Older picture', 'Älteres Bild')} plain onPress={() => leaf($, 1)}>
-                    <Svg source={arrowSvg(1, share.picture)} alt={tr('Older picture', 'Älteres Bild')} width={ARROW_W} height={share.picture} />
-                  </Button>
-                </Box>
-              )}
-            </Box>
-          ),
-        },
         way: way && card ? {
           height: card.height,
           draw: () => (
@@ -875,7 +842,6 @@ export const register: Register = (on, options) => {
         ask: tr('Approval', 'Abnahme'),
         agents: tr('Agents', 'Agenten'),
         ideas: tr('Suggestions', 'Vorschläge'),
-        photo: tr('Project picture', 'Projektbild'),
         way: tr('Roadmap', 'Fahrplan'),
       }
       const labelOf = (id: CardId, by: 1 | -1): string => `${names[id]}: ${by < 0 ? tr('move up', 'nach oben') : tr('move down', 'nach unten')}`

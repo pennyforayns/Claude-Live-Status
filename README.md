@@ -4,28 +4,29 @@ A side panel for Claude Code that shows who is working, on what, and how long it
 
 ![The panel with one agent and with a whole team at work](images/live-status.png)
 
-*Example data. A community plugin, not made by Anthropic.*
+*Example data, from the original. A community plugin, not made by Anthropic.*
+
+This is a copy of [Claude Live Status](https://github.com/kromminga15-prog/Claude-Live-Status) by Cyberbot, without its picture card: it runs no script in the background and does not look through your folders for pictures. The picture above still shows that card.
 
 ## Install
 
 In Claude Code:
 
 ```
-/plugin install live-status --marketplace kromminga15-prog/Claude-Live-Status
+/plugin install live-status --marketplace pennyforayns/Claude-Live-Status
 ```
 
 In a terminal:
 
 ```
-claude plugin install live-status --marketplace kromminga15-prog/Claude-Live-Status
+claude plugin install live-status --marketplace pennyforayns/Claude-Live-Status
 ```
 
-In the desktop app: **+** next to the prompt box → **Plugins** → **Add marketplace** → `kromminga15-prog/Claude-Live-Status` → **Add plugin**.
+In the desktop app: **+** next to the prompt box → **Plugins** → **Add marketplace** → `pennyforayns/Claude-Live-Status` → **Add plugin**.
 
-## What's new in 1.11.1
+## What's new in 1.12.0
 
-- On Windows and on a Mac the picture card shows in every project, also without git or Unreal.
-- On Windows the search for pictures now goes easy on the processor in very large folders too.
+- The picture card is gone, and with it the script that looked for pictures in the background.
 
 All changes: [CHANGELOG](CHANGELOG.md).
 
@@ -42,7 +43,6 @@ claude plugin update live-status@claude-live-status
 - **Agents:** an animated figure for each trade, what it is doing, for how long, and an estimate of the time left.
 - **Steps** of the current task: done, running and still to come.
 - **Suggestions** the agents had along the way. Pick some and they go into your prompt box; you send them yourself.
-- **The newest picture** of your project. Leaf through the last twelve, or click one to open it in full size.
 - **Road map** of the whole project, with the hours still ahead. When a phase waits for your approval, a card with a button shows up.
 
 A short tone sounds when Claude is done or needs you. The bell beside "Agents" turns it off.
@@ -83,7 +83,6 @@ Put a file `docs/roadmap.json` into your project. The panel follows it as it cha
 ## Good to know
 
 - It runs in the **desktop app on Windows and on a Mac**, with full support for both. Elsewhere the panel may look different; terminals and other surfaces show the same content as text, without the arrows for the order.
-- **Project pictures** are found on Windows and on a Mac in every folder but your home folder and whole drives. A small script that runs along (PowerShell on Windows, zsh on a Mac) looks for them in your project folder. The pictures stay on your computer.
 - **Agents are asked to report.** The plugin adds a short note to each subagent's task, asking for a progress line and optional suggestions. That is where the percentages come from, and it costs a few extra tokens for each agent.
 - The time left is an estimate.
 
@@ -97,4 +96,4 @@ The file tree that came with it up to version 1.8.0 is gone. If you want it, ins
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Clawd and a few helper functions from filetree (`hooks/system.ts`) are under the MIT licence too, see [licenses](licenses). The tones are cut from "100 CC0 SFX" by rubberduck (OpenGameArt, CC0).
+MIT, see [LICENSE](LICENSE). Clawd and a helper function from filetree (`hooks/system.ts`) are under the MIT licence too, see [licenses](licenses). The tones are cut from "100 CC0 SFX" by rubberduck (OpenGameArt, CC0).

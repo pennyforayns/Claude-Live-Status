@@ -1,6 +1,3 @@
-/** A picture of the project: its file, when it was made, and its own size. */
-export type Photo = { path: string; at: number; width: number; height: number }
-
 /** One stretch of the project's road map, with the hours of work it is estimated at. */
 export type Stretch = {
   name: string
@@ -11,7 +8,7 @@ export type Stretch = {
 export type Roadmap = { goal: string; stretches: Stretch[] }
 
 /** The cards of the panel, by what they show. */
-export type CardId = 'limits' | 'ask' | 'agents' | 'ideas' | 'photo' | 'way'
+export type CardId = 'limits' | 'ask' | 'agents' | 'ideas' | 'way'
 
 export type Phase = 'bereit' | 'wartet' | 'denkt' | 'schreibt' | 'tool' | 'freigabe'
 
@@ -165,9 +162,6 @@ declare module 'claude-code' {
       typical: Record<string, number[]>
       usage: Usage
       now: number
-      // The newest first; `leafed` names the one shown, and is empty for the newest.
-      photos: Photo[]
-      leafed: string
       roadmap: Roadmap | null
       isWayWide: boolean
       chimes: boolean

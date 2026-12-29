@@ -369,54 +369,6 @@ test('a report handed in with a tool counts, not the aside the agent ends on', a
   }
 })
 
-test('the newest picture of the project shows, the others can be leafed to, and a click opens the one shown', async ($, on) => {
-  engine(on, undefined, [], { at: 10 * 60_000 })
-  on('session.cwd', () => ({ value: 'D:/Spiel' }))
-  on('session.info', () => ({ value: { platform: 'windows' } }) as any)
-  on('env.get', () => ({ value: 'Windows_NT' }))
-  on('fs.exists', () => ({ value: true }))
-  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: 'C:/mod' } }))
-  let opened = ''
-  on('process.run', (_: unknown, e: any) => {
-    opened = JSON.stringify(e)
-    return { value: { exitCode: 0, stdout: '', stderr: '' } } as any
-  })
-  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
-  on('process.spawn', async function* (_: unknown, __: unknown) {
-    yield { stream: 'stdout', text: `BILD\tD:\\Spiel\\Fotos\\alt.png\t60000\t1920\t1080\t${png}\r\n\r\nBILD\tD:\\Spiel\\Fo` }
-    yield { stream: 'stdout', text: `tos\\neu.png\t300000\t1920\t1080\t${png}\r\nLISTE\tD:\\Spiel\\Fotos\\neu.png|300000\tD:\\Spiel\\Fotos\\alt.png|60000\r\n` }
-    return { value: { code: 0, signal: null } }
-  } as any)
-  on('tool.call', () => ({ result: {} }))
-
-  await $.session.start({ cwd: 'D:/Spiel', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'ls' })
-  const tree = await shown($, 'desktop')
-  expect(tree).toContain(png)
-  expect(tree.lastIndexOf('Fotos/neu.png')).toBeGreaterThan(tree.lastIndexOf('Agenten'))
-  expect(tree.split('neu.png').length).toBe(2)
-  expect(tree).not.toContain('alt.png')
-  expect(await shown($, 'terminal')).not.toContain(png)
-
-  const ui = await ($ as any).ui.mount({ ...PANE, surface: 'desktop' })
-  await ui.press({ key: 'photo-open' })
-  expect(opened).toContain('neu.png')
-  expect(tree).toContain('Bild 1 von 2')
-  expect(tree).not.toContain('photo-newer')
-
-  await ui.press({ key: 'photo-older' })
-  const drawn = async () => JSON.stringify(await ui.drawn())
-  const older = await drawn()
-  expect(older).toContain('Fotos/alt.png')
-  expect(older).toContain('Bild 2 von 2')
-  expect(older).not.toContain('photo-older')
-  await ui.press({ key: 'photo-open' })
-  expect(opened).toContain('alt.png')
-  await ui.press({ key: 'photo-newer' })
-  expect(await drawn()).toContain('Fotos/neu.png')
-  await ui.unmount()
-})
-
 test('the road map shows what is left of the whole project, and follows its file', async ($, on) => {
   engine(on)
   on('session.cwd', () => ({ value: 'D:/Spiel' }))
@@ -467,7 +419,7 @@ test('the road map shows what is left of the whole project, and follows its file
   expect(await shown($, 'desktop')).toContain('38 %')
 })
 
-test('the whole panel fits its height: the picture and the road map share what the agents leave', async ($, on) => {
+test('the whole panel fits its height: the road map takes what the agents leave', async ($, on) => {
   engine(on, undefined, [
     { kind: 'five_hour', percentUsed: 38, resetsAt: new Date(9e6).toISOString() },
     { kind: 'seven_day', percentUsed: 40, resetsAt: new Date(72 * 36e5).toISOString() },
@@ -490,12 +442,6 @@ test('the whole panel fits its height: the picture and the road map share what t
       ],
     }),
   }))
-  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: 'C:/mod' } }))
-  // One picture as wide as a screen, one as tall as a phone.
-  on('process.spawn', async function* () {
-    yield { stream: 'stdout', text: 'BILD\tD:/a.png\t2\t1920\t1080\t/9j/AAAA\nBILD\tD:/b.png\t1\t1000\t3000\tiVBORAAA\nLISTE\tD:/a.png|2\tD:/b.png|1\n' }
-    return { value: { code: 0, signal: null } }
-  } as any)
   on('tool.call', () => ({ result: {} }))
   await $.session.start({ cwd: 'D:/Spiel', surface: 'desktop', isInteractive: true })
   await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', items: Array.from({ length: 9 }, (_, i) => ({ content: `Schritt ${i + 1}`, status: 'pending' })) } as any)
@@ -511,43 +457,26 @@ test('the whole panel fits its height: the picture and the road map share what t
     const ui = await ($ as any).ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows } }, surface: 'desktop' })
     const tree = await ui.drawn()
     await ui.unmount()
-    const text = JSON.stringify(tree)
-    const photo = /width=\\"(\d+)\\" height=\\"(\d+)\\" preserveAspectRatio/.exec(text)
-    return { text, height: heightOf(tree), photo: Number(photo?.[2]) }
+    return { text: JSON.stringify(tree), height: heightOf(tree) }
   }
 
-  // Room enough: the picture is whole, and each step of the next stretch has its line.
+  // Room enough: each step of the next stretch has its line.
   const tall = await draw(80)
-  // 357 pixels wide, 16:9.
-  expect(tall.photo).toBe(201)
-  expect(tall.text).toContain('data:image/jpeg;base64,/9j/AAAA')
   expect(tall.text).toContain('>Gangarten<')
   expect(tall.text).toContain('Schritt 9')
-  // It is never drawn as an Image, which is as high as whole rows of text.
-  expect(tall.text).not.toContain('"type":"Image"')
   // What waits for the person stands above the agents.
   expect(tall.text).toContain('Klang wartet auf dich')
   expect(tall.text.indexOf('Klang wartet auf dich')).toBeLessThan(tall.text.indexOf('Agenten: 9 offen'))
 
   // Less of it: the panel still fits, down to a small window.
   for (const rows of [60, 56, 52, 48, 44, 40]) {
-    const { height, photo, text } = await draw(rows)
+    const { height, text } = await draw(rows)
     expect(height).toBeLessThan(rows * 18 + 1)
-    // Never less than three fifths of its height.
-    expect(photo).toBeGreaterThanOrEqual(120)
     for (const x of ['Pferd', 'Build', 'Schritt 1']) expect(text).toContain(x)
   }
   expect((await draw(40)).text).toContain('weitere offen')
   // Where the surface does not say how high it is, nothing is left out.
   expect((await draw(0)).height).toBe(tall.height)
-
-  // A tall picture is cut to 16:10.
-  const ui = await ($ as any).ui.mount({ ...PANE, surface: 'desktop' })
-  await ui.press({ key: 'photo-older' })
-  await ui.unmount()
-  const older = await draw(90)
-  expect(older.photo).toBe(223)
-  expect(older.text).toContain('data:image/png;base64,iVBORAAA')
 })
 
 test('the forecast says whether a limit lasts, and names the one that does not', async ($, on) => {
@@ -752,49 +681,43 @@ test('two arrows on each card move it up and down, and the order is kept', async
   on('fs.exists', () => ({ value: true }))
   on('fs.stat', () => ({ value: { mtimeMs: 7 } }) as any)
   on('fs.read', () => ({ value: JSON.stringify({ ziel: 'Ein Spiel', phasen: [{ name: 'Laufen', stand: 'fertig' }, { name: 'Pferd', stand: 'offen' }] }) }))
-  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: 'C:/mod' } }))
-  on('process.spawn', async function* () {
-    yield { stream: 'stdout', text: 'BILD\tD:/a.png\t2\t1920\t1080\t/9j/AAAA\nLISTE\tD:/a.png|2\n' }
-    return { value: { code: 0, signal: null } }
-  } as any)
   on('tool.call', () => ({ result: {} }))
   await $.session.start({ cwd: 'D:/Spiel', surface: 'desktop', isInteractive: true })
-  // The picture comes from a program of its own, a moment after the start.
   await $.tool.call({ tool: 'Bash', command: 'ls' })
 
   const ui = await ($ as any).ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows: 60 } }, surface: 'desktop' })
   const order = async (): Promise<string[]> => [...JSON.stringify(await ui.drawn()).matchAll(/"card-(\w+)"/g)].map(m => m[1]!)
-  expect(await order()).toEqual(['limits', 'agents', 'photo', 'way'])
+  expect(await order()).toEqual(['limits', 'agents', 'way'])
 
   // The first card cannot go up, the last one not down.
   const arrows = async (): Promise<string[]> => [...JSON.stringify(await ui.drawn()).matchAll(/"((?:up|down)-\w+)"/g)].map(m => m[1]!)
-  expect(await arrows()).toEqual(['down-limits', 'up-agents', 'down-agents', 'up-photo', 'down-photo', 'up-way'])
-  expect(JSON.stringify(await ui.drawn())).toContain('Projektbild: nach oben')
+  expect(await arrows()).toEqual(['down-limits', 'up-agents', 'down-agents', 'up-way'])
+  expect(JSON.stringify(await ui.drawn())).toContain('Fahrplan: nach oben')
 
-  await ui.press({ key: 'up-photo' })
-  expect(await order()).toEqual(['limits', 'photo', 'agents', 'way'])
-  await ui.press({ key: 'up-photo' })
-  expect(await order()).toEqual(['photo', 'limits', 'agents', 'way'])
-  expect(await arrows()).toEqual(['down-photo', 'up-limits', 'down-limits', 'up-agents', 'down-agents', 'up-way'])
+  await ui.press({ key: 'up-way' })
+  expect(await order()).toEqual(['limits', 'way', 'agents'])
+  await ui.press({ key: 'up-way' })
+  expect(await order()).toEqual(['way', 'limits', 'agents'])
+  expect(await arrows()).toEqual(['down-way', 'up-limits', 'down-limits', 'up-agents'])
   // The cards that do not show at the moment keep their place among the others.
-  expect(store.order).toEqual(['photo', 'limits', 'ask', 'agents', 'ideas', 'way'])
+  expect(store.order).toEqual(['way', 'limits', 'ask', 'agents', 'ideas'])
   await ui.press({ key: 'down-limits' })
-  expect(await order()).toEqual(['photo', 'agents', 'limits', 'way'])
+  expect(await order()).toEqual(['way', 'agents', 'limits'])
   await ui.unmount()
 
   const said = async (args: string): Promise<string> => (await ($ as any).command.run({ command: 'live-status', args })).text
   expect(await said('reset')).toContain('ursprünglichen Reihenfolge')
   expect(store.order).toBe(undefined)
   const again = await ($ as any).ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows: 60 } }, surface: 'desktop' })
-  expect([...JSON.stringify(await again.drawn()).matchAll(/"card-(\w+)"/g)].map(m => m[1])).toEqual(['limits', 'agents', 'photo', 'way'])
+  expect([...JSON.stringify(await again.drawn()).matchAll(/"card-(\w+)"/g)].map(m => m[1])).toEqual(['limits', 'agents', 'way'])
   await again.unmount()
 })
 
 test('a stored order is made whole, and hidden cards stay with their neighbours', () => {
   expect(orderIn(undefined)).toEqual(CARDS)
-  expect(orderIn(['way', 'fremd', 'way', 'limits'])).toEqual(['way', 'limits', 'ask', 'agents', 'ideas', 'photo'])
-  expect(moved(CARDS, ['limits', 'agents', 'way'], 'way', 0)).toEqual(['way', 'limits', 'ask', 'agents', 'ideas', 'photo'])
-  expect(moved(CARDS, ['limits', 'agents', 'way'], 'limits', 9)).toEqual(['ask', 'agents', 'ideas', 'photo', 'way', 'limits'])
+  expect(orderIn(['way', 'fremd', 'way', 'limits'])).toEqual(['way', 'limits', 'ask', 'agents', 'ideas'])
+  expect(moved(CARDS, ['limits', 'agents', 'way'], 'way', 0)).toEqual(['way', 'limits', 'ask', 'agents', 'ideas'])
+  expect(moved(CARDS, ['limits', 'agents', 'way'], 'limits', 9)).toEqual(['ask', 'agents', 'ideas', 'way', 'limits'])
   expect(moved(CARDS, ['limits', 'agents', 'way'], 'agents', 1)).toBe(CARDS)
 })
 
@@ -843,60 +766,32 @@ for (const [platform, narrow, wide] of [['macos', 403, 1078], ['windows', 357, 9
     await ui.unmount()
   })
 
-test('on a Mac the pictures are looked for by the shell script, and a wide pane is filled', async ($, on) => {
-  engine(on)
+test('nothing runs beside the panel: no program is started, whatever the system or the folder', async ($, on) => {
+  engine(on, undefined, [], undefined, { order: ['photo', 'way', 'limits'] })
+  let platform = 'macos'
   on('session.cwd', () => ({ value: '/game' }))
-  on('session.info', () => ({ value: { platform: 'macos' } }) as any)
+  on('session.info', () => ({ value: { platform } }) as any)
   on('env.get', () => ({ value: '/Users/me' }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/mod' } }))
-  let started = ''
-  on('process.spawn', async function* (_: unknown, e: any) {
-    started = JSON.stringify(e)
-    return { value: { code: 0, signal: null } }
-  } as any)
-  await $.session.start({ cwd: '/game', surface: 'desktop', isInteractive: true })
-  expect(started).toContain('/bin/zsh')
-  expect(started).toContain('/mod/hooks/photo.sh')
-  const ui = await ($ as any).ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 120 }, surface: 'desktop' })
-  // 120 columns of 9 pixels, less 2.
-  expect(JSON.stringify(await ui.drawn())).toContain('"width":1078')
-  await ui.unmount()
-})
-
-test('on a Mac the picture card stands without a picture, and the home folder is not searched', async ($, on) => {
-  engine(on)
-  on('session.cwd', () => ({ value: '/Users/me' }))
-  on('session.info', () => ({ value: { platform: 'macos' } }) as any)
-  on('env.get', () => ({ value: '/Users/me' }))
+  on('tool.call', () => ({ result: {} }))
   let started = 0
+  on('process.run', () => {
+    started++
+    return { value: { exitCode: 0, stdout: '', stderr: '' } } as any
+  })
   on('process.spawn', async function* () {
     started++
     return { value: { code: 0, signal: null } }
   } as any)
-  await $.session.start({ cwd: '/Users/me', surface: 'desktop', isInteractive: true })
-  expect(await shown($, 'desktop')).toMatch(/No picture found yet|Noch kein Bild gefunden/)
-  expect(started).toBe(0)
-})
-
-test('on Windows every folder is searched, but not the home folder or a whole drive', async ($, on) => {
-  engine(on)
-  let cwd = 'D:\\Notes'
-  on('session.cwd', () => ({ value: cwd }))
-  on('session.info', () => ({ value: { platform: 'windows' } }) as any)
-  on('env.get', () => ({ value: 'C:\\Users\\Me' }))
-  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: 'C:/mod' } }))
-  on('tool.call', () => ({ result: {} }))
-  const roots: string[] = []
-  on('process.spawn', async function* (_: unknown, e: any) {
-    roots.push(JSON.stringify(e))
-    return { value: { code: 0, signal: null } }
-  } as any)
-  await $.session.start({ cwd, surface: 'desktop', isInteractive: true })
-  expect(await shown($, 'desktop')).toMatch(/No picture found yet|Noch kein Bild gefunden/)
-  expect(roots.length).toBe(1)
-  for (const no of ['c:/users/me/', 'C:\\Users', 'D:\\']) {
-    cwd = no
+  for (platform of ['macos', 'windows', 'linux']) {
+    await $.session.start({ cwd: '/game', surface: 'desktop', isInteractive: true })
+    await ($ as any).turn.start({ text: 'Los', turnId: platform })
     await $.tool.call({ tool: 'Bash', command: 'ls' })
+    // An order kept by a version that still had the picture card does no harm.
+    const tree = await shown($, 'desktop')
+    expect(tree).toContain('card-limits')
+    expect(tree).not.toContain('card-photo')
+    expect(tree).not.toContain('<image')
   }
-  expect(roots.length).toBe(1)
+  expect(started).toBe(0)
 })

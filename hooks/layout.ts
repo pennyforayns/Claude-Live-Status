@@ -8,19 +8,11 @@ export const GAP = 8
 /** The height of the pane in pixels; without end where the surface does not say. */
 export const roomOf = (rows: number | undefined): number => (rows && rows > 0 ? rows * ROW : Infinity)
 
-export type Share = { picture: number; way: number }
-
 /**
- * What the picture and the road map get of the room the other cards leave. `ways` are the heights the road map can
- * have, the fullest first. It is told in fewer words before the picture is cut by more than a fifth; the picture keeps
- * three fifths of its height in any case.
+ * Which of the road map's tellings fits the room the other cards leave. `ways` are the heights it can have, the fullest
+ * first; where none fits, it is the shortest.
  */
-export const shareOut = (room: number, picture: number, ways: number[]): Share => {
-  const least = Math.round(picture * 0.6)
-  const last = Math.max(0, ways.length - 1)
-  for (const [way, height] of ways.entries()) {
-    const floor = way === last ? least : way === 0 ? picture : Math.round(picture * 0.8)
-    if (room - height >= floor) return { picture: Math.min(picture, Math.floor(room - height)), way }
-  }
-  return { picture: least, way: last }
+export const fullest = (room: number, ways: number[]): number => {
+  const way = ways.findIndex(height => height <= room)
+  return way < 0 ? Math.max(0, ways.length - 1) : way
 }
